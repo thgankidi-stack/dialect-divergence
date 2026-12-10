@@ -27,3 +27,5 @@ python -m ddiv.run ../artifacts/queries.jsonl ../artifacts/run
 ## Licence
 
 Code: MIT (see `LICENSE`). Data on Zenodo: CC BY 4.0.
+
+Data: https://doi.org/10.5281/zenodo.25066348
