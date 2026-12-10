@@ -1,0 +1,266 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[skip=4pt]{caption}
+\usepackage[authoryear,round]{natbib}
+\setcitestyle{aysep={}}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{lineno}
+\usepackage{setspace}
+\usepackage[section]{placeins}
+\renewcommand{\cite}{\citep}
+\newcommand{\doi}[1]{\url{https://doi.org/#1}}
+\setlength{\emergencystretch}{3em}
+\onehalfspacing
+\input{generated/numbers.tex}
+\newcommand{\RQ}[1]{\textbf{RQ#1}}
+
+\title{When translated SQL runs but answers differently: a differential study of automatic dialect translation for multi-engine data systems}
+\author{Thirupathi Gankidi\\[2pt]
+\normalsize Independent Researcher\\
+\normalsize \href{mailto:thgankidi@gmail.com}{thgankidi@gmail.com}\\
+\normalsize ORCID: \href{https://orcid.org/0009-0005-0883-387X}{0009-0005-0883-387X}\\[2pt]
+\normalsize Corresponding author: Thirupathi Gankidi}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Federated query engines, lakehouse systems and migration tools move SQL between engines by translating it from one dialect into another. A translation that fails loudly is cheap: the query falls back or a developer fixes it. A translation that runs and returns a different answer is not. We measure how often this happens with sqlglot, a widely used rule-based translator. We generated \nNQueries{} PostgreSQL queries from \nNTemplates{} templates in \nNFamilies{} feature families over a table of edge values, ran each on PostgreSQL 18 as the reference, translated it to DuckDB and SQLite, sent it unchanged to DataFusion, and compared the results. Translated queries returned a different answer without any error for \nSilentDuck{} queries on DuckDB (\nSilentPctDuck\%), \nSilentLite{} on SQLite (\nSilentPctLite\%) and \nSilentFusion{} on DataFusion; a PostgreSQL round-trip control returned none. The divergences come from error handling, numeric typing and rounding, string and temporal semantics, and, on SQLite, from \nCauseLiteTranslationDefect{} evident translation defects. Giving the translator the table schema removed the integer-division cases on DuckDB (\nSilentDuck{} to \nSilentDuckS{}) but none on SQLite. The translator warned for \nSilentWarnedDuck{} of the \nSilentDuck{} silent cases on DuckDB and \nSilentWarnedLite{} of \nSilentLite{} on SQLite. Across \nNReleases{} releases spanning three years, loud failures on SQLite fell from \nVLoudFirstLite{} to \nVLoudLastLite{} while silent divergences stayed between \nVSilentMinLite{} and \nVSilentMaxLite{}; \nLoudToSilentLite{} queries moved from a loud failure to a silent one. Translation coverage has improved; semantic preservation has not kept pace.
+\end{abstract}
+
+\noindent\textbf{Keywords:} SQL dialect translation $\cdot$ differential testing $\cdot$ query portability $\cdot$ heterogeneous data systems $\cdot$ semantic equivalence
+
+\linenumbers
+
+\section{Introduction}\label{sec:intro}
+
+A growing share of query processing runs across more than one engine. Federated systems send parts of a query to the sources that hold the data~\cite{haas1997garlic,sethi2019presto}. Optimizer frameworks generate SQL for many back-ends from one plan~\cite{begoli2018calcite}. Lakehouse and embedded engines such as DuckDB~\cite{raasveldt2019duckdb} and Apache DataFusion~\cite{lamb2024datafusion} are placed next to operational databases, so queries written for one engine are run on another. Migrations between platforms translate whole workloads. In each case some component rewrites SQL written in one dialect into another.
+
+Dialects differ in syntax, and they also differ in meaning. In PostgreSQL, \texttt{7 / 2} is 3 because both operands are integers; in DuckDB it is 3.5. PostgreSQL raises an error on division by zero; other engines return NULL or infinity. \texttt{LIKE} is case-sensitive in PostgreSQL and case-insensitive for ASCII in SQLite. A translator that rewrites only syntax produces a query that parses and runs on the target but computes something else. Such a \emph{silent divergence} is the expensive failure mode: a loud failure (a translation error or an execution error) can be caught and the query can fall back to the source engine, whereas a wrong answer is returned to the user as if it were right.
+
+Rule-based translators such as sqlglot~\cite{sqlglot} and Calcite's SQL generators~\cite{begoli2018calcite} are widely used for this task, and LLM-based translators and benchmarks have recently appeared~\cite{zhou2025parrot,zhou2026cracksql,kroptya2026llm}. Work on database testing has built strong oracles for finding logic bugs within one engine~\cite{slutz1998rags,rigger2020pqs,rigger2020norec,rigger2020tlp,ba2023qpg}, but we are not aware of a study that measures how often automatic dialect translation silently changes query results, what causes it, and whether translators are improving at it.
+
+This paper reports such a study. We treat PostgreSQL as the source dialect and the reference engine, translate each query with sqlglot, execute the original on PostgreSQL and the translation on the target, and compare the results. We ask five research questions:
+\begin{itemize}
+\item[\RQ1] How often does translated SQL return a different result without any error, and in which feature families?
+\item[\RQ2] What causes these silent divergences?
+\item[\RQ3] Does giving the translator the table schema, so that it can reason about types, reduce them?
+\item[\RQ4] Does the translator warn when it produces a query that diverges?
+\item[\RQ5] How have silent and loud failures changed across three years of translator releases?
+\end{itemize}
+
+The contributions are:
+\begin{enumerate}
+\item A differential test harness with a deterministic generator of \nNQueries{} PostgreSQL queries over a table of edge values, an outcome taxonomy that separates silent divergences from loud failures and from type-only differences, and a PostgreSQL round-trip control that bounds false positives of the harness itself.
+\item Measurements of silent divergence for translation from PostgreSQL to DuckDB and SQLite and for untranslated execution on DataFusion, broken down by feature family and by root cause, with and without schema information.
+\item An analysis of the translator's own warnings as a signal of risk, and a study of nine sqlglot releases from \nVFirst{} (December 2023) to \nVLast{} (December 2026).
+\item The code and all raw results, published so that the study can be repeated for other dialects and translators.
+\end{enumerate}
+
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} describes the method. Section~\ref{sec:results} answers the research questions. Section~\ref{sec:discussion} discusses implications for multi-engine systems and translator builders, and Section~\ref{sec:threats} discusses threats to validity.
+
+\section{Background and related work}\label{sec:related}
+
+\paragraph{Dialects and multi-engine systems.} Federated and multi-engine systems have long had to bridge differences between data sources. Garlic described source capabilities and costs to a central optimizer~\cite{haas1997garlic}; Presto (now also distributed as Trino) runs SQL over many connectors~\cite{sethi2019presto}; Calcite separates a relational algebra core from adapters that generate SQL for each back-end~\cite{begoli2018calcite}. In these systems, pushing a fragment to a source means expressing it in the source's dialect. Embedded analytical engines such as DuckDB~\cite{raasveldt2019duckdb} and DataFusion~\cite{lamb2024datafusion} are increasingly placed beside operational databases, which makes the same question arise inside one deployment. Engine documentation records the semantics that matter here: PostgreSQL specifies integer division, rounding and error behaviour for its operators~\cite{pgdocsmath} and lets the locale determine case mapping and collation~\cite{pgdocslocale}; SQLite uses dynamic typing with type affinity and has no separate date or boolean storage class~\cite{sqlitetypes}.
+
+\paragraph{Dialect translation.} sqlglot~\cite{sqlglot} parses SQL from one dialect into an abstract syntax tree and generates SQL for another, with dialect-specific transformations. It can also annotate expression types from a schema, which allows type-dependent rewrites. Recent work applies large language models to cross-system SQL translation, with benchmarks~\cite{zhou2025parrot} and hybrid systems that combine rules with models~\cite{zhou2026cracksql,kroptya2026llm}. Our study evaluates a rule-based translator; its harness applies unchanged to any translator, since it observes only input and output SQL.
+
+\paragraph{Testing database engines.} Random SQL generation for testing goes back at least to RAGS, which compared results across database systems~\cite{slutz1998rags}. SQLancer and its oracles find logic bugs within one engine without a reference: pivoted query synthesis checks that a chosen row is returned~\cite{rigger2020pqs}, non-optimizing reference engine construction compares a query with an equivalent form the optimizer cannot rewrite~\cite{rigger2020norec}, ternary logic partitioning checks that partitions of a predicate recompose the original result~\cite{rigger2020tlp}, and query plan guidance steers generation towards new plans~\cite{ba2023qpg}; the approach has been extended to graph databases~\cite{kamm2023gdsmith}. Coverage-guided fuzzing finds crashes~\cite{zhong2020squirrel}, boundary arguments expose function bugs~\cite{fu2025sqlfunc}, and mutation testing evaluates engine test suites~\cite{chen2020mutation}. Proving SQL equivalence is a complementary direction~\cite{chu2017cosette}.
+
+\paragraph{Gap.} These techniques test whether one engine is correct, or whether two queries in one dialect are equivalent. Cross-engine differences that are documented behaviour are, from their point of view, not bugs. For a translator they are exactly what must be handled. We therefore use the source engine as the oracle for the target: the question is not whether DuckDB is correct, but whether the translated query computes what the source query computes on the source engine.
+
+\section{Method}\label{sec:method}
+
+\subsection{Engines and configuration}\label{sec:engines}
+
+Table~\ref{tab:engines} lists the engines. PostgreSQL 18.7 is the reference. Its cluster uses the built-in \texttt{C.UTF-8} locale provider, which gives Unicode case mapping and code-point ordering independent of the operating system~\cite{pgdocslocale}. All sessions use UTC. Queries are translated with sqlglot 30.39.0 to DuckDB 2.0.1 and SQLite 3.50.4. sqlglot has no DataFusion dialect, so DataFusion 55.0.0 receives the PostgreSQL text unchanged; this measures direct portability of PostgreSQL SQL to an engine that accepts a PostgreSQL-like syntax. A fourth target, the PostgreSQL \emph{round trip}, parses each query as PostgreSQL and generates PostgreSQL again; it runs on the reference engine. Any divergence it shows is a defect of the translator or of the harness, so it serves as a control.
+
+\begin{table}[!tb]
+\centering
+\caption{Engines and versions used in the main run}\label{tab:engines}
+\begin{tabular}{@{}lll@{}}\toprule
+Role & Engine & Translation \\\midrule
+Reference & PostgreSQL 18.7 (built-in C.UTF-8 locale, UTC) & none \\
+Control & PostgreSQL 18.7 (round trip) & sqlglot postgres $\to$ postgres \\
+Target & DuckDB 2.0.1 & sqlglot postgres $\to$ duckdb \\
+Target & SQLite 3.50.4 & sqlglot postgres $\to$ sqlite \\
+Target & Apache DataFusion 55.0.0 & none (PostgreSQL text) \\
+\bottomrule\end{tabular}
+\end{table}
+
+\subsection{Test data}\label{sec:data}
+
+All queries run over one table \texttt{t} with \nNRows{} rows and eleven columns: two integer columns, a bigint, a \texttt{NUMERIC(12,4)}, a double, two text columns, a date, a timestamp, a boolean and a row identifier. The rows hold edge values for each type: NULL, zero, negative values, half-way rounding values (2.5, $-2.5$, 3.455), a bigint above $2^{53}$, month ends and leap days, a timestamp with milliseconds, mixed-case, empty, padded and non-ASCII strings, and strings containing \texttt{\%} and \texttt{\_}. No row makes a query fail on its own: the divisor column is never zero and no arithmetic on the data overflows. Errors are tested with literal expressions instead (Section~\ref{sec:gen}). The table is loaded with the same values into every engine. SQLite has no date, timestamp, decimal or boolean storage class~\cite{sqlitetypes}; there, dates and timestamps are stored as ISO-8601 text in the form PostgreSQL prints, decimals as text with numeric affinity and booleans as 0 and 1, following SQLite's documented conventions.
+
+\subsection{Query generation}\label{sec:gen}
+
+Queries are generated from \nNTemplates{} templates written in PostgreSQL. A template has typed slots that are filled with every matching column or literal: for example, \texttt{round(\{a\})} is instantiated for each numeric column, \texttt{date\_trunc('\{U\}', \{D\})} for each of eight units, and \texttt{EXTRACT(\{E\} FROM \{D\})} for twelve fields. Generation is exhaustive over the slot values and has no randomness, so the same code always produces the same \nNQueries{} queries. There are three shapes. \emph{Row-wise} queries (\nNRowwise) evaluate an expression on every row, \texttt{SELECT id, <expr> FROM t ORDER BY id}, so one query checks \nNRows{} values. \emph{Table} queries (\nNTable) test aggregation, grouping, ordering, set operations and window functions. \emph{Literal} queries (\nNLiteral) evaluate constant expressions; most test error behaviour, such as division by zero, overflow and invalid casts. Every query has a deterministic result order: row-wise queries order by the key, window and ordering queries break ties by the key, and set and grouping queries order by their unique output. Table~\ref{tab:families} lists the families.
+
+\subsection{Translation modes}\label{sec:modes}
+
+In \emph{plain} mode a query is translated with \texttt{sqlglot.transpile} and default settings, as a typical user would call it. In \emph{schema} mode the query is first qualified against the table schema and its expression types are annotated (sqlglot's \texttt{qualify} and \texttt{annotate\_types}); the annotated tree is then generated for the target. Schema mode lets type-dependent rewrites fire, such as integer division. Warnings that sqlglot logs during translation are recorded with each query.
+
+\subsection{Execution and comparison}\label{sec:compare}
+
+Each query runs once on the reference and once per target. Each (query, target) pair receives one of eight outcomes:
+\begin{itemize}
+\item \emph{agree}: the same values and types;
+\item \emph{type only}: the same values, but a different type class (for example, PostgreSQL \texttt{numeric} where the target returns a double);
+\item \emph{silent value}: different values, or a different number of rows, with no error;
+\item \emph{masked error}: PostgreSQL raises an error and the target returns a result;
+\item \emph{target error}: PostgreSQL returns a result and the target raises an error;
+\item \emph{both error}: both raise an error;
+\item \emph{translation error}: the translator raises an error.
+\end{itemize}
+Silent value and masked error together are the \emph{silent divergences}; target and translation errors are \emph{loud failures}. Values are compared with lenient type rules so that a difference of representation is not counted as a difference of meaning: integers, decimals and booleans are compared exactly as numbers; a comparison involving a double uses a relative tolerance of $10^{-12}$; dates, timestamps and ISO-8601 text are compared as instants in UTC, and a date equals a timestamp at midnight of that day. Such pairs count as agreement in value and are reported as type-only differences.
+
+\subsection{Root-cause labels}\label{sec:labels}
+
+Every silent divergence was inspected through its PostgreSQL text, its translated text and both results, and assigned one primary cause per feature and target. A masked error is always labelled \emph{error handling}. Otherwise the categories are: \emph{numeric semantics} (integer division, decimal precision and exactness, rounding, cast rounding); \emph{text rendering} (a value converted to text is spelled differently); \emph{string semantics} (\texttt{LIKE} case and escape rules, Unicode case mapping, substring bounds); \emph{temporal semantics} (century boundaries, fractional seconds, date and interval types, SQLite's text dates); \emph{operator semantics} (an operator or subscript means something else on the target); and \emph{translation defect}, used only where the generated SQL evidently performs a different operation from the source, for example when an argument is dropped. The labels are published with the code.
+
+\subsection{Release study}\label{sec:versions}
+
+To study change over time we ran the same queries under nine sqlglot releases: 20.0.0, 23.0.0, 25.0.0, 26.0.0, 27.0.0, 28.0.0, 29.0.0, 30.0.0 and 30.39.0, published on PyPI between 7 December 2023 and 8 December 2026. Engines and data were unchanged; only the translator varied. DataFusion is excluded because it uses no translation.
+
+\subsection{Implementation}\label{sec:impl}
+
+The harness is about 1,200 lines of Python 3.14. It drives PostgreSQL through psycopg 3.3.10 and the other engines through their Python interfaces. A full run of the \nNQueries{} queries against all seven targets (four engines, two translation modes) took \nRunSeconds{} seconds on one laptop. Each run records the code commit, the engine and translator versions and the platform. The prototype code, measurement scripts and analysis scripts were written with the assistance of the large language model Claude (Anthropic), used through the Claude Code tool in 2026. The author specified each component, reviewed the code, and inspected the outputs; the PostgreSQL round-trip control (Section~\ref{sec:rq1}) checks the harness end to end.
+
+\section{Results}\label{sec:results}
+
+\subsection{RQ1: prevalence of silent divergence}\label{sec:rq1}
+
+Table~\ref{tab:outcomes} shows the outcomes. The round-trip control agreed on all queries for which PostgreSQL returns a result and failed with PostgreSQL on the \nRefErrors{} queries that raise an error there; it shows no silent divergence in either mode. The comparison logic therefore introduced no false positives on these queries, and every translation on the round trip preserved meaning.
+
+On the targets, silent divergences affected \nSilentDuck{} queries on DuckDB (\nSilentPctDuck\%), \nSilentLite{} on SQLite (\nSilentPctLite\%) and \nSilentFusion{} on DataFusion (\nSilentPctFusion\%). \nSilentAnyPlain{} distinct queries diverged silently on at least one of the three engines and \nSilentAllThree{} on all three. Of the \nNTemplates{} templates, \nDistinctFeaturesAll{} produced at least one silent divergence. Loud failures differ more between engines than silent ones do: \nLoudDuck{} on DuckDB, \nLoudLite{} on SQLite and \nLoudFusion{} on DataFusion. On SQLite, most loud failures come from functions that SQLite lacks, such as \texttt{left}, \texttt{right}, \texttt{stddev} and \texttt{repeat}, and from translated syntax it does not accept. Type-only differences were common (\nTypeOnlyDuck{}, \nTypeOnlyLite{} and \nTypeOnlyFusion{}), mostly \texttt{numeric} becoming a double and \texttt{boolean} becoming an integer.
+
+\begin{table}[!tb]
+\centering
+\caption{Outcomes per target over \nNQueries{} queries. Silent \% counts silent value differences and masked errors}\label{tab:outcomes}
+\small
+\input{generated/tab_outcomes.tex}
+\end{table}
+
+Table~\ref{tab:families} breaks silent divergences down by feature family. Every family has silent divergences on at least one engine except \texttt{null}, \texttt{boolean}, \texttt{ordering}, set operations and window functions. The absence of divergences in ordering and set operations is notable because NULL ordering differs between engines; sqlglot adds explicit \texttt{NULLS LAST} or \texttt{NULLS FIRST} clauses where the target's default differs, and those translations preserved the results.
+
+\begin{table}[!tb]
+\centering
+\caption{Query set and silent divergences per feature family (plain translation)}\label{tab:families}
+\small
+\input{generated/tab_families.tex}
+\end{table}
+
+\subsection{RQ2: causes}\label{sec:rq2}
+
+Figure~\ref{fig:causes} shows silent divergences by cause and Table~\ref{tab:examples} gives one example of each kind, with values taken from the results.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig1.pdf}
+\caption{Silent divergences per target by root cause}\label{fig:causes}
+\end{figure}
+
+\begin{table}[!tb]
+\centering
+\caption{Examples of silent divergences. Results are for the first differing row}\label{tab:examples}
+\scriptsize
+\input{generated/tab_examples.tex}
+\end{table}
+
+\paragraph{Error handling.} PostgreSQL raises errors where the targets return a value. Division by zero yields infinity on DuckDB and DataFusion and NULL on SQLite; \texttt{ln(0)}, \texttt{log(-10)} and \texttt{sqrt(-1)} yield infinity, NaN or NULL; \texttt{substring('abc', 1, -1)} yields an empty string on DuckDB and SQLite. Integer overflow is silent on SQLite and DataFusion: SQLite promotes the result to a wider type, and DataFusion's 64-bit addition wraps around to a negative number. SQLite also converts invalid casts to a value: \texttt{CAST('abc' AS INTEGER)} is 0 and \texttt{CAST('2024-02-30' AS DATE)} is 1 March. A query that fails on the source and succeeds on the target is invisible to a fallback mechanism, since there is no error to trigger it.
+
+\paragraph{Numeric semantics.} The largest group on DuckDB (\nCauseDuckNumericSemantics) is integer division: \texttt{7 / 2} is translated unchanged and DuckDB evaluates it as 3.5. The other cases concern rounding and casts. PostgreSQL rounds a double half to even and a \texttt{numeric} half away from zero; casting \texttt{2.5} to integer rounds it in PostgreSQL and truncates it in SQLite and DataFusion. Decimal precision also differs: DataFusion returns fewer fractional digits for \texttt{numeric} division, and SQLite and DataFusion evaluate \texttt{0.1 + 0.2 = 0.3} as false because they use floating point for the literals.
+
+\paragraph{String semantics.} PostgreSQL treats a backslash in a \texttt{LIKE} pattern as the default escape character; DuckDB and SQLite do not, so \texttt{LIKE '\%\textbackslash\%\%'} matches different rows. SQLite's \texttt{LIKE} is case-insensitive for ASCII and its \texttt{upper} maps only ASCII letters. A negative start position in \texttt{substring} counts from the end on DuckDB and SQLite, but not in PostgreSQL. PostgreSQL's built-in locale leaves \texttt{\ss} unchanged in \texttt{upper('stra\ss e')}; DuckDB maps it to a capital sharp s and DataFusion to \texttt{SS}.
+
+\paragraph{Temporal semantics.} PostgreSQL's centuries and millennia start in years ending in 01; DuckDB's start in years ending in 00, so \texttt{date\_trunc('century', \ldots)} differs by one year. \texttt{EXTRACT(second \ldots)} includes fractional seconds in PostgreSQL and not on DuckDB or DataFusion. DataFusion keeps a date as a date when an hour interval is added. On SQLite, dates are text, which arithmetic converts to its leading number, the year: \texttt{d + 1} yields 2025 for 31 January 2024, and date subtraction yields a difference in years. DataFusion's \texttt{to\_char} expects chrono format patterns, so a PostgreSQL pattern such as \texttt{'YYYY-MM-DD'} is returned as literal text.
+
+\paragraph{Text rendering and operator semantics.} A double cast to text prints \texttt{0} in PostgreSQL and \texttt{0.0} on the targets; booleans print as \texttt{true} and \texttt{1}; a timestamp printed by DataFusion contains a \texttt{T} separator. On DataFusion, which receives the PostgreSQL text unchanged, \texttt{\^{}} is bitwise exclusive or rather than exponentiation. On DuckDB and DataFusion a negative array subscript counts from the end and returns an element, where PostgreSQL returns NULL.
+
+\paragraph{Translation defects.} On SQLite, \nCauseLiteTranslationDefect{} divergences come from generated SQL that performs a different operation. \texttt{trunc(n, 1)} becomes \texttt{TRUNC(n)}, which drops the precision argument; \texttt{ts + INTERVAL '1 day'} becomes \texttt{DATE(ts, '1 DAY')}, which discards the time of day; \texttt{CAST(\ldots{} AS BOOLEAN)} becomes a cast to integer, so \texttt{CAST('yes' AS BOOLEAN)} yields 0; \texttt{CAST(f AS NUMERIC(10,2))} becomes \texttt{CAST(f AS REAL(10, 2))}, which loses the scale. On DuckDB and SQLite, the \texttt{to\_char} format \texttt{'Dy'} is mapped to \texttt{'\%uy'}, a weekday number followed by a literal \texttt{y}.
+
+\subsection{RQ3: schema information}\label{sec:rq3}
+
+With the schema, silent divergences on DuckDB fell from \nSilentDuck{} to \nSilentDuckS{}. Numeric-semantics cases fell from \nCauseDuckNumericSemantics{} to \nCauseDuckSNumericSemantics{}, because sqlglot rewrites integer division as a truncating cast once it knows that both operands are integers. The same rewrite turns some masked errors into errors on DuckDB (error-handling cases fell from \nCauseDuckErrorHandling{} to \nCauseDuckSErrorHandling{}), since casting an infinite quotient to an integer fails. Other causes were unchanged. On SQLite, silent divergences stayed at \nSilentLiteS{} and loud failures fell from \nLoudLite{} to \nLoudLiteS{}: the type annotations did not trigger any semantic rewrite for this target. Schema information is therefore useful but narrow; it addresses type-dependent operators and leaves differences of function semantics, error handling and storage untouched.
+
+\subsection{RQ4: translator warnings}\label{sec:rq4}
+
+Table~\ref{tab:warnings} relates sqlglot's warnings to silent divergences. On DuckDB, warnings were logged for \nWarnedDuck{} queries, all of them among the \nSilentDuck{} silent divergences. On SQLite, \nWarnedLite{} queries were warned, \nSilentWarnedLite{} of which diverged silently, out of \nSilentLite{} silent divergences. Warnings are precise where they occur but recall is low: most silent divergences are produced without any signal. A caller that relies on warnings to decide whether a translation is safe to run will accept almost all of them.
+
+\begin{table}[!tb]
+\centering
+\caption{sqlglot warnings and silent divergences. Recall is the share of silent divergences that were warned}\label{tab:warnings}
+\small
+\input{generated/tab_warnings.tex}
+\end{table}
+
+\subsection{RQ5: change across releases}\label{sec:rq5}
+
+Figure~\ref{fig:versions} and Table~\ref{tab:versions} show the outcomes under each release. Loud failures fell steadily: from \nVLoudFirstDuck{} to \nVLoudLastDuck{} on DuckDB and from \nVLoudFirstLite{} to \nVLoudLastLite{} on SQLite. Silent divergences did not: they stayed between \nVSilentMinDuck{} and \nVSilentMaxDuck{} on DuckDB and between \nVSilentMinLite{} and \nVSilentMaxLite{} on SQLite. Comparing the first and the last release query by query, on SQLite \nLoudToOkLite{} queries moved from a loud failure to agreement, \nSilentToOkLite{} from a silent divergence to agreement, and \nLoudToSilentLite{} from a loud failure to a silent divergence. The last group consists of the translation defects of Section~\ref{sec:rq2}: rules that added support for interval arithmetic, \texttt{trunc} with a precision and \texttt{to\_char} turned queries that used to fail into queries that run and return a different answer. On DuckDB, \nLoudToOkDuck{} queries moved from loud to agreement and none became silent.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{figures/Fig2.pdf}
+\caption{Silent divergences and loud failures under nine sqlglot releases (plain translation)}\label{fig:versions}
+\end{figure}
+
+\begin{table}[!tb]
+\centering
+\caption{Silent divergences and loud failures per sqlglot release (plain translation)}\label{tab:versions}
+\small
+\input{generated/tab_versions.tex}
+\end{table}
+
+The round-trip control also detected defects in earlier releases. In 20.0.0, \texttt{concat\_ws(',', 'a', NULL, 'b')} was rewritten with \texttt{COALESCE} around each argument, so the NULL became an empty string and an extra separator appeared. In 25.0.0 and 26.0.0, \texttt{INTERVAL '-1 month'} was regenerated as \texttt{INTERVAL '1 MONTH'}, dropping the sign, even though the source and target dialect were both PostgreSQL. Both defects were corrected in later releases.
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{For multi-engine systems.} A system that pushes fragments to another engine or migrates a workload cannot assume that a translation which runs is equivalent. The divergences we found are concentrated in identifiable features: integer division, rounding, casts, \texttt{LIKE}, date truncation and extraction, and error-raising operations. A placement or federation layer can treat queries that contain these features as requiring either a verified rewrite or execution on the source engine, and can prefer a loud failure to an unverified translation. Because the masked-error cases are invisible to fallback, a system that relies on errors to detect unsupported features needs an explicit list of operations whose error behaviour differs.
+
+\paragraph{For translator builders.} Three observations follow. First, the translator's warnings miss most risky translations; a warning for semantic-risk constructs (for example, division on operands of unknown type or \texttt{LIKE} patterns with a backslash) would make the risk visible. Second, type-dependent rewrites only happen when a schema is supplied, and this mode is not the default entry point. Third, adding translation rules without semantic tests can convert loud failures into silent ones, as happened for \nLoudToSilentLite{} SQLite queries. A differential suite like ours, run against the source engine, is a cheap regression test: a full run takes seconds.
+
+\paragraph{Type-only differences.} We counted type-only differences as agreement. They are not harmless downstream: a \texttt{numeric} that becomes a double loses exactness in later arithmetic, and a boolean that becomes an integer changes how clients interpret it. A stricter oracle would count them as divergences.
+
+\section{Threats to validity}\label{sec:threats}
+
+\paragraph{Construct validity.} The outcome definitions decide what counts as a divergence. The lenient value comparison and the $10^{-12}$ relative tolerance for doubles make the counts conservative; a stricter comparison would report more divergences. The root-cause labels were assigned by the author with AI assistance from inspection of each case, one primary cause per feature and target; some cases have more than one plausible cause, and another rater might assign them differently. The labels are published so that they can be checked.
+
+\paragraph{Internal validity.} Errors in the harness could create or hide divergences. The round-trip control, which runs every query through the same pipeline and comparison, showed no silent divergence, so the harness does not create them for these queries; it cannot rule out divergences hidden by the lenient comparison. Two configuration choices affect results: PostgreSQL's locale, which determines case mapping and ordering, and SQLite's storage representation for types it lacks. We chose a platform-independent Unicode locale and SQLite's documented conventions, and report both.
+
+\paragraph{External validity.} The query set is generated from templates designed to exercise known areas of dialect difference over edge values; it is not a sample of real workloads, so the percentages describe this query set, not the share of production queries that would diverge. We report results per family and per cause for this reason. We studied one source dialect (PostgreSQL), one translator (sqlglot), two translated targets and one untranslated target. Cloud warehouses and other source dialects may behave differently. All runs were on one Windows machine; the engines involved are deterministic for these queries, and results do not depend on timing.
+
+\paragraph{Reliability.} Generation is deterministic, every run records versions and the code commit, and the code and raw results are published.
+
+\section{Conclusion}\label{sec:conclusion}
+
+Automatic dialect translation produced queries that ran and returned different answers for \nSilentPctDuck\% of our queries on DuckDB and \nSilentPctLite\% on SQLite, and sending PostgreSQL text unchanged to DataFusion did so for \nSilentPctFusion\%. The causes are recurring and nameable: error handling, numeric typing and rounding, string and temporal semantics, and some translation defects. Schema information helped only with integer division, warnings flagged few cases, and three years of releases reduced loud failures without reducing silent ones. Systems that move SQL between engines should treat translation as a semantic step to be verified, not a syntactic one to be trusted, and translators should be tested against the source engine as well as against their own expected output. Extending the study to cloud warehouse dialects, to LLM-based translators and to query sets drawn from real workloads would test how far these findings generalize.
+
+\section*{Statements and Declarations}
+
+\paragraph{Funding} No funding was received for conducting this study.
+
+\paragraph{Competing interests} The author has no relevant financial or non-financial interests to disclose.
+
+\paragraph{Ethics approval and consent} Not applicable. The study involved no human participants, animals or personal data.
+
+\paragraph{Data availability} The generated queries, all raw results, run environments, summaries and figures are archived on Zenodo at \texttt{[DOI to be added]}.
+
+\paragraph{Code availability} The harness, generator, labels and analysis scripts are available at \texttt{[repository URL to be added]}, and the version used is archived with the data.
+
+\paragraph{Author contributions} Thirupathi Gankidi is the sole author and carried out the conceptualization, methodology, software, investigation, formal analysis, data curation, visualization and writing.
+
+\paragraph{Use of large language models} As described in Section~\ref{sec:impl}, Claude (Anthropic) was used to assist with literature search, implementation of the harness and analysis scripts, and drafting of the manuscript. The author reviewed all output, checked every reference against its source, and takes full responsibility for the content of the publication.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

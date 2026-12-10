@@ -1,0 +1,13 @@
+\begin{tabular}{@{}p{1.6cm}p{4.2cm}p{4.4cm}p{1.6cm}p{1.6cm}@{}}\toprule
+Target & PostgreSQL & Translated & PostgreSQL result & Target result\\\midrule
+DuckDB & \texttt{7 / 2} & \texttt{7 / 2} & 3 & 3.5 \\
+DuckDB & \texttt{date\_trunc('century', d)} & \texttt{DATE\_TRUNC('CENTURY', d)} & 2001-01-01 00:00:00 UTC & 2000-01-01 00:00:00 \\
+DuckDB & \texttt{s LIKE '\%\textbackslash{}\%\%'} & \texttt{s LIKE '\%\textbackslash{}\%\%'} & True & False \\
+SQLite & \texttt{s LIKE 'a\%'} & \texttt{s LIKE 'a\%'} & False & 1 \\
+SQLite & \texttt{ts + INTERVAL '1 day'} & \texttt{DATE(ts, '1 DAY')} & 2024-02-01 10:30:00 & '2024-02-01' \\
+SQLite & \texttt{trunc(n, 1)} & \texttt{TRUNC(n)} & 2.5 & 2.0 \\
+DuckDB & \texttt{to\_char(d, 'Dy DD Mon YYYY')} & \texttt{STRFTIME(d, '\%uy \%d Mon \%Y')} & 'Wed 31 Jan 2024' & '3y 31 Mon 2024' \\
+DataFusion & \texttt{i \^{} 2} & \texttt{i \^{} 2} & 49.0 & 5 \\
+DataFusion & \texttt{(ARRAY[10, 20, 30])[-1]} & \texttt{(ARRAY[10, 20, 30])[-1]} & None & 30 \\
+DuckDB & \texttt{1 / 0} & \texttt{1 / 0} & error & inf \\
+\bottomrule\end{tabular}
