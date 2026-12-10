@@ -1,0 +1,5 @@
+duckdb==2.0.1
+datafusion==55.0.0
+sqlglot==30.39.0
+pyarrow==26.0.1
+psycopg[binary]==3.3.10
