@@ -40,9 +40,9 @@ def main(run_dir):
 
     print("\nDo sqlglot warnings flag silent divergences? (translated targets only)")
     for t in targets:
-        sub = [r for r in rows if r["target"] == t and r.get("sql_target") is not None and r["sql_target"] != r["sql_pg"]]
-        if not any(r.get("warnings") for r in rows if r["target"] == t) and t.startswith("datafusion"):
+        if t.startswith("datafusion"):  # receives the PostgreSQL text unchanged; nothing to warn about
             continue
+        sub = [r for r in rows if r["target"] == t and r.get("sql_target") is not None]
         silent = [r for r in sub if r["outcome"] in SILENT]
         warned = [r for r in sub if r.get("warnings")]
         tp = sum(1 for r in silent if r.get("warnings"))
