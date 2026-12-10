@@ -7,6 +7,8 @@ import os
 import sys
 from collections import Counter, defaultdict
 
+from . import labels as L
+
 OUTCOMES = ["agree", "type_only", "silent_value", "silent_rows", "masked_error", "agree_error",
             "target_error", "translate_error"]
 SILENT = {"silent_value", "silent_rows", "masked_error"}
@@ -49,6 +51,17 @@ def main(run_dir):
         out["warnings"][t] = {"translated": len(sub), "warned": len(warned), "silent": len(silent),
                               "silent_warned": tp}
         print(f"  {t:20} translated={len(sub):4} warned={len(warned):4} silent={len(silent):4} silent&warned={tp:3}")
+
+    print("\nSilent divergences per root cause (queries)")
+    print("cause".ljust(20) + "".join(t[:13].rjust(14) for t in targets))
+    out["silent_by_cause"] = {}
+    for c in L.CAUSES + ["unlabelled"]:
+        cnt = {t: sum(1 for r in rows if r["target"] == t and r["outcome"] in SILENT
+                      and L.cause(r["family"], r["feature"], t, r["outcome"]) == c) for t in targets}
+        if c == "unlabelled" and not any(cnt.values()):
+            continue
+        out["silent_by_cause"][c] = cnt
+        print(c.ljust(20) + "".join(str(cnt[t]).rjust(14) for t in targets))
 
     feats = defaultdict(lambda: Counter())
     for r in rows:
