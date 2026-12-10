@@ -194,7 +194,7 @@ With the schema, silent divergences on DuckDB fell from \nSilentDuck{} to \nSile
 
 \subsection{RQ4: translator warnings}\label{sec:rq4}
 
-Table~\ref{tab:warnings} relates sqlglot's warnings to silent divergences. On DuckDB, warnings were logged for \nWarnedDuck{} queries, all of them among the \nSilentDuck{} silent divergences. On SQLite, \nWarnedLite{} queries were warned, \nSilentWarnedLite{} of which diverged silently, out of \nSilentLite{} silent divergences. Warnings are precise where they occur but recall is low: most silent divergences are produced without any signal. A caller that relies on warnings to decide whether a translation is safe to run will accept almost all of them.
+Table~\ref{tab:warnings} relates sqlglot's warnings to silent divergences. On DuckDB, warnings were logged for \nWarnedDuck{} queries, all of them among the \nSilentDuck{} silent divergences. On SQLite, \nWarnedLite{} queries were warned, \nSilentWarnedLite{} of which diverged silently, out of \nSilentLite{} silent divergences. On DuckDB every warning marked a real divergence and on SQLite half of them did, but recall is low on both: most silent divergences are produced without any signal. A caller that relies on warnings to decide whether a translation is safe to run will accept almost all of them.
 
 \begin{table}[!tb]
 \centering
