@@ -33,4 +33,4 @@ locale provider and the pinned Python packages in `requirements.txt`; it takes a
 
 ## Licence
 
-Data: CC BY 4.0. Code: see the licence file in the code snapshot.
+Data: CC BY 4.0. Code: MIT (see `LICENSE` in the code snapshot).

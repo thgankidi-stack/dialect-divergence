@@ -23,3 +23,7 @@ cd src
 python -m ddiv.generator ../artifacts/queries.jsonl
 python -m ddiv.run ../artifacts/queries.jsonl ../artifacts/run
 ```
+
+## Licence
+
+Code: MIT (see `LICENSE`). Data on Zenodo: CC BY 4.0.
