@@ -7,9 +7,8 @@
 \usepackage{booktabs,tabularx,array}
 \usepackage{graphicx}
 \usepackage{xcolor}
-\usepackage[skip=4pt]{caption}
-\usepackage[authoryear,round]{natbib}
-\setcitestyle{aysep={}}
+\usepackage[skip=4pt,labelfont=bf,labelsep=space]{caption}
+\usepackage[numbers,square,sort&compress]{natbib}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
 \usepackage{lineno}
@@ -18,6 +17,7 @@
 \renewcommand{\cite}{\citep}
 \newcommand{\doi}[1]{\url{https://doi.org/#1}}
 \setlength{\emergencystretch}{3em}
+\renewcommand{\figurename}{Fig.}
 \onehalfspacing
 \input{generated/numbers.tex}
 \newcommand{\RQ}[1]{\textbf{RQ#1}}
@@ -66,7 +66,7 @@ The contributions are:
 \item The code and all raw results, published so that the study can be repeated for other dialects and translators.
 \end{enumerate}
 
-Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} describes the method. Section~\ref{sec:results} answers the research questions. Section~\ref{sec:discussion} discusses implications for multi-engine systems and translator builders, and Section~\ref{sec:threats} discusses threats to validity.
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} describes the method. Section~\ref{sec:results} answers the research questions. Section~\ref{sec:discussion} discusses implications for multi-engine systems and translator builders, and Sect.~\ref{sec:threats} discusses threats to validity.
 
 \section{Background and related work}\label{sec:related}
 
@@ -99,7 +99,7 @@ Target & Apache DataFusion 55.0.0 & none (PostgreSQL text) \\
 
 \subsection{Test data}\label{sec:data}
 
-All queries run over one table \texttt{t} with \nNRows{} rows and eleven columns: two integer columns, a bigint, a \texttt{NUMERIC(12,4)}, a double, two text columns, a date, a timestamp, a boolean and a row identifier. The rows hold edge values for each type: NULL, zero, negative values, half-way rounding values (2.5, $-2.5$, 3.455), a bigint above $2^{53}$, month ends and leap days, a timestamp with milliseconds, mixed-case, empty, padded and non-ASCII strings, and strings containing \texttt{\%} and \texttt{\_}. No row makes a query fail on its own: the divisor column is never zero and no arithmetic on the data overflows. Errors are tested with literal expressions instead (Section~\ref{sec:gen}). The table is loaded with the same values into every engine. SQLite has no date, timestamp, decimal or boolean storage class~\cite{sqlitetypes}; there, dates and timestamps are stored as ISO-8601 text in the form PostgreSQL prints, decimals as text with numeric affinity and booleans as 0 and 1, following SQLite's documented conventions.
+All queries run over one table \texttt{t} with \nNRows{} rows and eleven columns: two integer columns, a bigint, a \texttt{NUMERIC(12,4)}, a double, two text columns, a date, a timestamp, a boolean and a row identifier. The rows hold edge values for each type: NULL, zero, negative values, half-way rounding values (2.5, $-2.5$, 3.455), a bigint above $2^{53}$, month ends and leap days, a timestamp with milliseconds, mixed-case, empty, padded and non-ASCII strings, and strings containing \texttt{\%} and \texttt{\_}. No row makes a query fail on its own: the divisor column is never zero and no arithmetic on the data overflows. Errors are tested with literal expressions instead (Sect.~\ref{sec:gen}). The table is loaded with the same values into every engine. SQLite has no date, timestamp, decimal or boolean storage class~\cite{sqlitetypes}; there, dates and timestamps are stored as ISO-8601 text in the form PostgreSQL prints, decimals as text with numeric affinity and booleans as 0 and 1, following SQLite's documented conventions.
 
 \subsection{Query generation}\label{sec:gen}
 
@@ -133,7 +133,7 @@ To study change over time we ran the same queries under nine sqlglot releases: 2
 
 \subsection{Implementation}\label{sec:impl}
 
-The harness is about 1,200 lines of Python 3.14. It drives PostgreSQL through psycopg 3.3.10 and the other engines through their Python interfaces. A full run of the \nNQueries{} queries against all seven targets (four engines, two translation modes) took \nRunSeconds{} seconds on one laptop. Each run records the code commit, the engine and translator versions and the platform. The prototype code, measurement scripts and analysis scripts were written with the assistance of the large language model Claude (Anthropic), used through the Claude Code tool in 2026. The author specified each component, reviewed the code, and inspected the outputs; the PostgreSQL round-trip control (Section~\ref{sec:rq1}) checks the harness end to end.
+The harness is about 1,200 lines of Python 3.14. It drives PostgreSQL through psycopg 3.3.10 and the other engines through their Python interfaces. A full run of the \nNQueries{} queries against all seven targets (four engines, two translation modes) took \nRunSeconds{} seconds on one laptop. Each run records the code commit, the engine and translator versions and the platform. The prototype code, measurement scripts and analysis scripts were written with the assistance of the large language model Claude (Anthropic), used through the Claude Code tool in 2026. The author specified each component, reviewed the code, and inspected the outputs; the PostgreSQL round-trip control (Sect.~\ref{sec:rq1}) checks the harness end to end.
 
 \section{Results}\label{sec:results}
 
@@ -205,7 +205,7 @@ Table~\ref{tab:warnings} relates sqlglot's warnings to silent divergences. On Du
 
 \subsection{RQ5: change across releases}\label{sec:rq5}
 
-Figure~\ref{fig:versions} and Table~\ref{tab:versions} show the outcomes under each release. Loud failures fell steadily: from \nVLoudFirstDuck{} to \nVLoudLastDuck{} on DuckDB and from \nVLoudFirstLite{} to \nVLoudLastLite{} on SQLite. Silent divergences did not: they stayed between \nVSilentMinDuck{} and \nVSilentMaxDuck{} on DuckDB and between \nVSilentMinLite{} and \nVSilentMaxLite{} on SQLite. Comparing the first and the last release query by query, on SQLite \nLoudToOkLite{} queries moved from a loud failure to agreement, \nSilentToOkLite{} from a silent divergence to agreement, and \nLoudToSilentLite{} from a loud failure to a silent divergence. The last group consists of the translation defects of Section~\ref{sec:rq2}: rules that added support for interval arithmetic, \texttt{trunc} with a precision and \texttt{to\_char} turned queries that used to fail into queries that run and return a different answer. On DuckDB, \nLoudToOkDuck{} queries moved from loud to agreement and none became silent.
+Figure~\ref{fig:versions} and Table~\ref{tab:versions} show the outcomes under each release. Loud failures fell steadily: from \nVLoudFirstDuck{} to \nVLoudLastDuck{} on DuckDB and from \nVLoudFirstLite{} to \nVLoudLastLite{} on SQLite. Silent divergences did not: they stayed between \nVSilentMinDuck{} and \nVSilentMaxDuck{} on DuckDB and between \nVSilentMinLite{} and \nVSilentMaxLite{} on SQLite. Comparing the first and the last release query by query, on SQLite \nLoudToOkLite{} queries moved from a loud failure to agreement, \nSilentToOkLite{} from a silent divergence to agreement, and \nLoudToSilentLite{} from a loud failure to a silent divergence. The last group consists of the translation defects of Sect.~\ref{sec:rq2}: rules that added support for interval arithmetic, \texttt{trunc} with a precision and \texttt{to\_char} turned queries that used to fail into queries that run and return a different answer. On DuckDB, \nLoudToOkDuck{} queries moved from loud to agreement and none became silent.
 
 \begin{figure}[!tb]
 \centering
@@ -244,23 +244,23 @@ The round-trip control also detected defects in earlier releases. In 20.0.0, \te
 
 Automatic dialect translation produced queries that ran and returned different answers for \nSilentPctDuck\% of our queries on DuckDB and \nSilentPctLite\% on SQLite, and sending PostgreSQL text unchanged to DataFusion did so for \nSilentPctFusion\%. The causes are recurring and nameable: error handling, numeric typing and rounding, string and temporal semantics, and some translation defects. Schema information helped only with integer division, warnings flagged few cases, and three years of releases reduced loud failures without reducing silent ones. Systems that move SQL between engines should treat translation as a semantic step to be verified, not a syntactic one to be trusted, and translators should be tested against the source engine as well as against their own expected output. Extending the study to cloud warehouse dialects, to LLM-based translators and to query sets drawn from real workloads would test how far these findings generalize.
 
-\section*{Statements and Declarations}
+\section*{Data availability}
+The generated queries, all raw results, run environments, summaries and figures are archived on Zenodo at \doi{10.5281/zenodo.25066348}. The harness, generator, root-cause labels and analysis scripts are available at \url{https://github.com/thgankidi-stack/dialect-divergence}; the version used (v1.0) is archived on Zenodo at \doi{10.5281/zenodo.25066632}. The repository includes instructions for reproducing every table and figure in the paper from the archived results.
 
-\paragraph{Funding} No funding was received for conducting this study.
+\section*{Funding}
+This research received no external funding.
 
-\paragraph{Competing interests} The author has no relevant financial or non-financial interests to disclose.
+\section*{Author contributions}
+Thirupathi Gankidi is the sole author and carried out the conceptualization, methodology, software, investigation, formal analysis, data curation, visualization and writing.
 
-\paragraph{Ethics approval and consent} Not applicable. The study involved no human participants, animals or personal data.
+\section*{Ethics declarations}
 
-\paragraph{Data availability} The generated queries, all raw results, run environments, summaries and figures are archived on Zenodo at \doi{10.5281/zenodo.25066348}.
+\paragraph{Competing interests} The author declares no competing interests.
 
-\paragraph{Code availability} The harness, generator, labels and analysis scripts are available at \url{https://github.com/thgankidi-stack/dialect-divergence}; the version used (v1.0) is archived on Zenodo at \doi{10.5281/zenodo.25066632}.
+\paragraph{Ethics approval and consent to participate} Not applicable. The study involved no human participants, animals or personal data.
 
-\paragraph{Author contributions} Thirupathi Gankidi is the sole author and carried out the conceptualization, methodology, software, investigation, formal analysis, data curation, visualization and writing.
+\paragraph{Declaration of generative AI use} As described in Sect.~\ref{sec:impl}, the large language model Claude (Anthropic), used through the Claude Code tool, assisted under the author's direction with literature search, implementation of the harness and analysis scripts, and drafting of text subsequently revised by the author. Such systems do not meet the criteria for authorship and are not listed as authors. The author reviewed all output, verified all results, checked every reference against its source, and takes full responsibility for the content of the manuscript.
 
-\paragraph{Use of large language models} As described in Section~\ref{sec:impl}, Claude (Anthropic) was used to assist with literature search, implementation of the harness and analysis scripts, and drafting of the manuscript. The author reviewed all output, checked every reference against its source, and takes full responsibility for the content of the publication.
-
-\bibliographystyle{plainnat}
-\bibliography{refs}
+\input{generated/references.tex}
 
 \end{document}
