@@ -4,3 +4,4 @@ artifacts/
 paper/build/
 __pycache__/
 *.pyc
+submission_dapd/
