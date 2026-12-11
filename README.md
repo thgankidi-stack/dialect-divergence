@@ -11,6 +11,9 @@ without any error (a silent divergence), or fails loudly.
 - `src/ddiv/engines.py` engine runners and the translation step (plain and schema-aware modes)
 - `src/ddiv/compare.py` value and type comparison against the reference
 - `src/ddiv/run.py` harness; writes `results.jsonl` and `environment.json`
+- `src/ddiv/recheck.py` re-compares stored results in the lenient mode (reproduces the stored outcomes) and in the strict numeric mode; writes `strict_recheck.json`
+- `src/ddiv/errclass.py` splits the both-error outcome into same-class and different-class errors; writes `error_classes.json`
+- `tests/test_compare.py` 34 positive and negative controls for the comparator (`python tests/test_compare.py`)
 
 Raw results and logs are not kept in git; they are archived separately (see the paper's data
 availability statement).
@@ -22,6 +25,8 @@ pip install -r requirements.txt
 cd src
 python -m ddiv.generator ../artifacts/queries.jsonl
 python -m ddiv.run ../artifacts/queries.jsonl ../artifacts/run
+python -m ddiv.recheck ../artifacts/run/results.jsonl ../artifacts/run/strict_recheck.json
+python -m ddiv.errclass ../artifacts/run/results.jsonl ../artifacts/run/error_classes.json
 ```
 
 ## Licence

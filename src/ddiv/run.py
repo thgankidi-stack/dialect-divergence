@@ -78,14 +78,10 @@ def main(qpath, out_dir, targets):
             except Exception as e:
                 got, got_err = None, _err(e)
             rec["target_error"], rec["got_rows"] = got_err, _jsonable(got)
-            if ref_err and got_err:
-                rec["outcome"] = "agree_error"
-            elif ref_err:
-                rec["outcome"] = "masked_error"
-            elif got_err:
-                rec["outcome"] = "target_error"
-            else:
-                rec["outcome"], rec["detail"] = C.compare(ref_rows, got)
+            outcome, detail = C.classify(ref_rows, ref_err, got, got_err)
+            rec["outcome"] = outcome
+            if detail is not None:
+                rec["detail"] = detail
             out.write(json.dumps(rec, ensure_ascii=False, default=repr) + "\n")
     out.close()
     env["finished_utc"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
