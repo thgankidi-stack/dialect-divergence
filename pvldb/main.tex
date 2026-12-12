@@ -7,7 +7,7 @@
 
 \renewcommand\vldbdoi{XX.XX/XXX.XX}
 \renewcommand\vldbpages{XXX-XXX}
-\renewcommand\vldbavailabilityurl{https://doi.org/10.5281/zenodo.25132951}
+\renewcommand\vldbavailabilityurl{https://github.com/thgankidi-stack/dialect-divergence}
 
 \usepackage{array}
 \newcommand{\doi}[1]{\url{https://doi.org/#1}}
@@ -74,7 +74,7 @@ Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} describ
 
 \paragraph{Testing database engines.} Random SQL generation for testing goes back at least to RAGS, which compared results across database systems~\cite{slutz1998rags}. SQLancer and its oracles find logic bugs within one engine without a reference: pivoted query synthesis checks that a chosen row is returned~\cite{rigger2020pqs}, non-optimizing reference engine construction compares a query with an equivalent form the optimizer cannot rewrite~\cite{rigger2020norec}, ternary logic partitioning checks that partitions of a predicate recompose the original result~\cite{rigger2020tlp}, and query plan guidance steers generation towards new plans~\cite{ba2023qpg}; the approach has been extended to graph databases~\cite{kamm2023gdsmith}. Coverage-guided fuzzing finds crashes~\cite{zhong2020squirrel}, boundary arguments expose function bugs~\cite{fu2025sqlfunc}, and mutation testing evaluates engine test suites~\cite{chen2020mutation}. Proving SQL equivalence is a complementary direction~\cite{chu2017cosette}.
 
-\paragraph{Related submission.} A separate study by the author~\cite{gankidi2026adaplace}, currently under submission, places query fragments across heterogeneous engines and uses a small hand-made list of known PostgreSQL divergences as one input to its placement decision. The two works share no queries, data or results. Both report some of the same documented divergences, such as integer division, century boundaries in \texttt{date\_trunc}, negative array subscripts and case-insensitive \texttt{LIKE} in SQLite; that study uses them as a fixed list, while the present paper measures how often translation produces them and why.
+\paragraph{Related manuscript.} A separate study by the author~\cite{gankidi2026adaplace} places query fragments across heterogeneous engines and uses a small hand-made list of known PostgreSQL divergences as one input to its placement decision. The two works share no queries, data or results. Both report some of the same documented divergences, such as integer division, century boundaries in \texttt{date\_trunc}, negative array subscripts and case-insensitive \texttt{LIKE} in SQLite; that study uses them as a fixed list, while the present paper measures how often translation produces them and why.
 
 \paragraph{Gap.} These techniques test whether one engine is correct, or whether two queries in one dialect are equivalent. Cross-engine differences that are documented behaviour are, from their point of view, not bugs. For a translator they are exactly what must be handled. We therefore use the source engine as the oracle for the target: the question is not whether DuckDB is correct, but whether the translated query computes what the source query computes on the source engine.
 
