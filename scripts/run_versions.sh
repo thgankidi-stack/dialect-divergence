@@ -13,3 +13,7 @@ done
 # the installed release (30.39.0, from requirements.txt)
 $PY -m ddiv.run "$Q" "$OUT/30.39.0" pg_roundtrip duckdb duckdb+schema sqlite sqlite+schema > /dev/null
 $PY -m ddiv.versions "$OUT"
+# strict (tolerance-free) re-comparison of each release's results
+for d in "$OUT"/*/; do
+  $PY -m ddiv.recheck "${d}results.jsonl" "${d}strict_recheck.json" > /dev/null
+done

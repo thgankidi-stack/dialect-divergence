@@ -14,3 +14,12 @@ The re-review repeats the five points; all were already addressed above. Two fur
 
 - Depth over breadth. Threats (External validity) now says the single translator and engine set were chosen in exchange for the depth that lets each divergence be traced to a cause and followed across releases.
 - Reproducibility package. PVLDB's EA&B guidelines require that the initial submission link to the full reproducibility package with meaningful instructions for running the experiments. The Artifacts section now gives the GitHub URL. The README's "Reproducing the experiments" section covers PostgreSQL setup (built-in C.UTF-8 locale), the main run, the release study, tables and figures, the comparator controls, and checks against the archived Zenodo results. `scripts/run_versions.sh` now also runs the installed release (30.39.0) and writes `versions_summary.json`. Checked here: the generator reproduces `queries.jsonl` byte for byte, `ddiv.analyze` and `ddiv.versions` reproduce `summary.json` and `versions_summary.json`, and the controls pass 34 of 34.
+
+## Third round (review of the 8-page and 15-page files)
+
+The reviewer read a superseded 15-page dialect PDF (paper/manuscript.pdf, Dec 10). The submission is pvldb/submission/pvldb_submission.pdf.
+
+- Masked errors and denominator: added the masked-error counts per target and the 576 denominator in RQ1.
+- Comparison rules: strict counts labelled per target; strict release trend added (DuckDB 43-45, SQLite 66-73).
+- Root-cause labels: stated that no total depends on them. No independent rater (not done; needs a second person).
+- Production frequency, release-study scope, single translator: already stated.
