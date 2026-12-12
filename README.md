@@ -72,7 +72,9 @@ hash of every file.
 The supplement checks all 22 query texts supplied by the DuckDB 2.0.1 TPC-H extension.
 The script generates the eight tables at scale factor 0.01, loads the same rows into
 temporary PostgreSQL tables and an in-memory SQLite database, and compares full result
-row multisets. It records unchanged and plain-translation outcomes separately.
+row multisets. It records unchanged and plain-translation outcomes separately. For
+pairs returning rows, it records both the default comparison and the strict-numeric
+comparison without relative tolerance.
 
 Install the official TPC-H extension once into a writable extension directory, using the
 same DuckDB Python version as the run:

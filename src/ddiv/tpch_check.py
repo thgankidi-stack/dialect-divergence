@@ -42,20 +42,20 @@ def load_tables(duck, pg, sqlite):
     return counts
 
 
-def result(reference, target):
+def result(reference, target, *, strict=False):
     """Compare result multisets, including duplicate multiplicities."""
-    order_outcome, detail = compare.compare(reference, target)
+    order_outcome, detail = compare.compare(reference, target, strict=strict)
     if order_outcome != "silent_value" or len(reference) != len(target):
         return order_outcome, detail, False
     remaining = target.copy()
     ordered_matches = []
     for ref_row in reference:
         match = next((i for i, row in enumerate(remaining)
-                      if compare.compare([ref_row], [row])[0] in {"agree", "type_only"}), None)
+                      if compare.compare([ref_row], [row], strict=strict)[0] in {"agree", "type_only"}), None)
         if match is None:
             return order_outcome, detail, False
         ordered_matches.append(remaining.pop(match))
-    outcome, detail = compare.compare(reference, ordered_matches)
+    outcome, detail = compare.compare(reference, ordered_matches, strict=strict)
     return outcome, detail, True
 
 
@@ -96,7 +96,12 @@ def main(output, extension_directory):
                             record.update(outcome="masked_error")
                         else:
                             outcome, detail, order_only = result(reference, target)
-                            record.update(outcome=outcome, detail=detail, order_only=order_only)
+                            strict_outcome, strict_detail, strict_order_only = result(
+                                reference, target, strict=True
+                            )
+                            record.update(outcome=outcome, detail=detail, order_only=order_only,
+                                          strict_outcome=strict_outcome, strict_detail=strict_detail,
+                                          strict_order_only=strict_order_only)
                 runs.append(record)
     with open(output, "w", encoding="utf-8") as file:
         json.dump({"scale_factor": 0.01, "table_rows": counts,
