@@ -32,7 +32,7 @@ def versions(vdir, out):
     x = [dt.date.fromisoformat(RELEASES[v]) for v in vers]
     fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.4), sharex=True)
     for ax, t, name in zip(axes, ["duckdb", "sqlite"], ["DuckDB", "SQLite"]):
-        for key, color, marker, label in [("silent", SERIES[0], "o", "silent wrong answers"),
+        for key, color, marker, label in [("silent", SERIES[0], "o", "silent divergences"),
                                           ("loud", SERIES[1], "s", "loud failures")]:
             y = [tab[v][t][key] for v in vers]
             ax.plot(x, y, color=color, lw=2, marker=marker, ms=4, mec="white", mew=1)
@@ -69,7 +69,7 @@ def causes(run_dir, out):
         ax.text(left + 0.8, yi, str(left), va="center", fontsize=7, color=INK)
     ax.set_yticks(range(len(targets)), [n for _, n in targets])
     ax.invert_yaxis()
-    ax.set_xlabel("queries with a silent wrong answer (of 576)")
+    ax.set_xlabel("queries with a silent divergence (of 576)")
     ax.grid(axis="x", color=GRID, lw=0.6)
     ax.set_axisbelow(True)
     handles = [matplotlib.patches.Patch(facecolor=SERIES[i], hatch=HATCH[i], edgecolor="white",

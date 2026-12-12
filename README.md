@@ -13,7 +13,7 @@ without any error (a silent divergence), or fails loudly.
 - `src/ddiv/run.py` harness; writes `results.jsonl` and `environment.json`
 - `src/ddiv/recheck.py` re-compares stored results in the lenient mode (reproduces the stored outcomes) and in the strict numeric mode; writes `strict_recheck.json`
 - `src/ddiv/errclass.py` splits the both-error outcome into same-class and different-class errors; writes `error_classes.json`
-- `tests/test_compare.py` 34 positive and negative controls for the comparator (`python tests/test_compare.py`)
+- `tests/test_compare.py` 35 positive and negative controls for the comparator (`python tests/test_compare.py`)
 
 Raw results and logs are not kept in git; they are archived separately (see the paper's data
 availability statement).
@@ -34,7 +34,8 @@ installed from `requirements.txt` at the pinned versions.
    pg_ctl -D pgdata -o "-p 55432" start
    export DDIV_PG_DSN="host=localhost port=55432 user=postgres dbname=postgres"   # the default
    ```
-3. Main run (about 10 seconds): generate the 576 queries, run all seven targets, then summarise.
+3. Main run: generate the 576 edge-case queries and run all nine engine/mode configurations.
+   DuckDB and SQLite each include an unchanged-SQL baseline (`+raw`) on the same engine.
    ```
    cd src
    python -m ddiv.generator ../artifacts/runs/day1/queries.jsonl
@@ -58,10 +59,10 @@ installed from `requirements.txt` at the pinned versions.
    bash ../pvldb/build.sh    # needs a LaTeX engine; set TECTONIC to its path
    ```
 6. Comparator controls: `python tests/test_compare.py` (from the repository root, with `src` on
-   `PYTHONPATH`) should print `34 of 34 controls as expected`.
+   `PYTHONPATH`) should print `35 of 35 controls as expected`.
 
 Without PostgreSQL, steps 5 and 6 and the re-check scripts run on the archived results: download
-the data record from Zenodo and use its `main_run/` and `release_study/` folders in place of
+the data record corresponding to this revision and use its `main_run/` and `release_study/` folders in place of
 `artifacts/runs/day1` and `artifacts/runs/versions`. The archived `summary.json` and
 `versions_summary.json` should match the ones you produce; the archived `MANIFEST.sha256` lists the
 hash of every file.
@@ -70,5 +71,5 @@ hash of every file.
 
 Code: MIT (see `LICENSE`). Data on Zenodo: CC BY 4.0.
 
-Data (version 1.1): https://doi.org/10.5281/zenodo.25112232 (version 1.0: https://doi.org/10.5281/zenodo.25066348)
-Code (version 1.1): https://doi.org/10.5281/zenodo.25112202 (version 1.0: https://doi.org/10.5281/zenodo.25066632)
+Previous data snapshot (version 1.1, before the unchanged-SQL baselines): https://doi.org/10.5281/zenodo.25112232 (version 1.0: https://doi.org/10.5281/zenodo.25066348)
+Previous code snapshot (version 1.1): https://doi.org/10.5281/zenodo.25112202 (version 1.0: https://doi.org/10.5281/zenodo.25066632)

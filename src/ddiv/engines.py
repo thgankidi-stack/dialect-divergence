@@ -43,9 +43,11 @@ SQLGLOT_SCHEMA = {"t": {c: ty.replace("NUMERIC", "DECIMAL").replace("DOUBLE PREC
 
 
 def split_target(target):
-    """'duckdb+schema' -> ('duckdb', True)."""
+    """'duckdb+schema' -> ('duckdb', 'schema')."""
     base, _, mode = target.partition("+")
-    return base, mode == "schema"
+    if mode not in {"", "schema", "raw"}:
+        raise ValueError(f"unknown target mode: {target}")
+    return base, mode
 
 
 def translate(sql_pg, target):
@@ -55,15 +57,15 @@ def translate(sql_pg, target):
     Schema mode first qualifies the query and annotates expression types from the table schema,
     so that type-dependent rewrites (such as integer division) can fire.
     """
-    base, typed = split_target(target)
+    base, mode = split_target(target)
     dialect = DIALECT[base]
-    if dialect is None:
+    if dialect is None or mode == "raw":
         return sql_pg, []
     cap = _Capture()
     log = logging.getLogger("sqlglot")
     log.addHandler(cap)
     try:
-        if typed:
+        if mode == "schema":
             from sqlglot.optimizer.annotate_types import annotate_types
             from sqlglot.optimizer.qualify import qualify
             e = sqlglot.parse_one(sql_pg, read="postgres")
@@ -85,8 +87,7 @@ class Postgres:
     def __init__(self):
         self.con = psycopg.connect(PG_DSN, autocommit=True)
         self.con.execute("SET TimeZone = 'UTC'")
-        self.con.execute("DROP TABLE IF EXISTS t")
-        self.con.execute(S.ddl())
+        self.con.execute(S.ddl().replace("CREATE TABLE", "CREATE TEMP TABLE", 1))
         with self.con.cursor() as cur:
             cur.executemany(f"INSERT INTO t VALUES ({', '.join(['%s'] * len(S.COLUMNS))})", S.ROWS)
 

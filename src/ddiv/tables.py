@@ -2,6 +2,7 @@
 Usage: python -m ddiv.tables <day1_run_dir> <versions_dir> <out_dir>
 Every number the paper reports about the results is a macro defined in numbers.tex.
 """
+import csv
 import json
 import os
 import sys
@@ -77,6 +78,7 @@ def main(run_dir, vdir, out):
         m[f"Silent{k}"] = o["silent"]
         m[f"SilentPct{k}"] = pct(o["silent"], o["total"])
         m[f"Loud{k}"] = o["loud"]
+        m[f"ValueDiff{k}"] = o["silent_value"] + o["silent_rows"]
         m[f"Masked{k}"] = o["masked_error"]
         m[f"TypeOnly{k}"] = o["type_only"]
         m[f"Agree{k}"] = o["agree"]
@@ -114,18 +116,71 @@ def main(run_dir, vdir, out):
         m[f"VSilentMin{k}"], m[f"VSilentMax{k}"] = min(sil), max(sil)
         m[f"VLoudFirst{k}"], m[f"VLoudLast{k}"] = loud[0], loud[-1]
         m[f"VSilentFirst{k}"], m[f"VSilentLast{k}"] = sil[0], sil[-1]
-    # transitions first -> last release (plain sqlite and duckdb)
     def load(v):
-        return {(r["qid"], r["target"]): r["outcome"]
-                for r in map(json.loads, open(os.path.join(vdir, v, "results.jsonl"), encoding="utf-8"))}
+        path = os.path.join(vdir, v, "results.jsonl")
+        with open(path, encoding="utf-8") as source:
+            return [json.loads(line) for line in source]
+
+    categories = {"agree": "Equivalent", "type_only": "Equivalent", "agree_error": "Both error",
+                  "silent_value": "Value mismatch", "silent_rows": "Value mismatch",
+                  "masked_error": "Masked error", "target_error": "Loud failure",
+                  "translate_error": "Loud failure"}
+    order = ["Equivalent", "Value mismatch", "Masked error", "Loud failure", "Both error"]
+
+    def pair(before, before_target, after, after_target):
+        old = {r["qid"]: r for r in before if r["target"] == before_target}
+        new = {r["qid"]: r for r in after if r["target"] == after_target}
+        if len(old) != nq or old.keys() != new.keys() or any(
+            old[q]["sql_pg"] != new[q]["sql_pg"] for q in old
+        ):
+            raise ValueError(f"mismatched query sets: {before_target}, {after_target}")
+        return [(old[q], new[q]) for q in old]
+
+    def transitions(pairs):
+        return Counter((categories[a["outcome"]], categories[b["outcome"]]) for a, b in pairs)
+
     a, b = load(first), load(last)
-    cls = lambda o: "silent" if o in SILENT else "loud" if o in LOUD else "ok"
-    for t in ["duckdb", "sqlite"]:
-        tr = Counter((cls(a[k]), cls(b[k])) for k in a if k[1] == t)
+    baseline_tables = {}
+    release_tables = {}
+    for t in ("duckdb", "sqlite"):
         k = MACRO[t]
-        m[f"LoudToSilent{k}"] = tr[("loud", "silent")]
-        m[f"LoudToOk{k}"] = tr[("loud", "ok")]
-        m[f"SilentToOk{k}"] = tr[("silent", "ok")]
+        pairs = pair(a, t, b, t)
+        tr = release_tables[t] = transitions(pairs)
+        m[f"LoudToSilent{k}"] = sum(tr["Loud failure", c] for c in ("Value mismatch", "Masked error"))
+        m[f"LoudToOk{k}"] = tr["Loud failure", "Equivalent"]
+        m[f"SilentToOk{k}"] = sum(tr[c, "Equivalent"] for c in ("Value mismatch", "Masked error"))
+        raw = baseline_tables[t] = transitions(pair(rows, t + "+raw", rows, t))
+        m[f"BaselineFix{k}"] = sum(raw[c, "Equivalent"] for c in order if c != "Equivalent")
+        m[f"BaselineNewSilent{k}"] = sum(raw[c, d] for c in order if c not in {"Value mismatch", "Masked error"}
+                                        for d in ("Value mismatch", "Masked error"))
+        m[f"BaselineStaySilent{k}"] = sum(raw[c, d] for c in ("Value mismatch", "Masked error")
+                                         for d in ("Value mismatch", "Masked error"))
+        if t == "sqlite":
+            regressions = Counter((new["family"], new["feature"]) for old, new in pairs
+                                  if old["outcome"] in LOUD and new["outcome"] in SILENT)
+            m["LiteRegressionTemplates"] = len(regressions)
+            m["LiteRegressionFeatures"] = ", ".join(
+                f"\\texttt{{{esc(feature)}}} ({count})" for (_, feature), count in regressions.items()
+            )
+
+    rating_path = os.path.join(os.path.dirname(__file__), "..", "..", "rating", "rater2.csv")
+    with open(rating_path, encoding="utf-8-sig", newline="") as source:
+        ratings = list(csv.DictReader(source))
+    m["LiteRaterDefect"] = sum(int(r["divergent_queries"]) for r in ratings
+                              if r["target_engine"] == "SQLite" and r["cause"] == "translation_defect")
+
+    for name, matrices in (("baseline", baseline_tables), ("release_transitions", release_tables)):
+        with open(os.path.join(out, f"tab_{name}.tex"), "w", encoding="utf-8") as f:
+            f.write(r"\begin{tabular}{@{}llrrrrr@{}}\toprule" + "\n")
+            f.write(r"Engine & Before & Equivalent & Value mismatch & Masked error & Loud failure & Both error \\ \midrule" + "\n")
+            for target, matrix in matrices.items():
+                for i, before in enumerate(order):
+                    cells = [NAMES[target] if i == 0 else "", before]
+                    cells.extend(str(matrix[before, after]) for after in order)
+                    f.write(" & ".join(cells) + r" \\" + "\n")
+                if target != "sqlite":
+                    f.write(r"\midrule" + "\n")
+            f.write(r"\bottomrule\end{tabular}" + "\n")
     m["RtBadReleases"] = sum(1 for v in vs if vers[v]["pg_roundtrip"]["silent"] > 0)
 
     with open(os.path.join(out, "numbers.tex"), "w", encoding="utf-8") as f:
@@ -136,11 +191,11 @@ def main(run_dir, vdir, out):
     # Table: outcomes per target
     cols = ["agree", "type_only", "silent_value", "masked_error", "target_error", "agree_error"]
     with open(os.path.join(out, "tab_outcomes.tex"), "w", encoding="utf-8") as f:
-        f.write("\\begin{tabular}{@{}lrrrrrrr@{}}\\toprule\n")
-        f.write("Target & Agree & Type & Silent & Masked & Target & Both & Silent \\\\\n & & only & value & error & error & error & \\% \\\\\\midrule\n")
+        f.write("\\begin{tabular}{@{}lrrrrrrrr@{}}\\toprule\n")
+        f.write("Target & Agree & Type & Silent & Masked & Target & Both & Silent & Silent \\\\\n & & only & value & error & error & error & \\% & templates \\\\\\midrule\n")
         for t in targets:
             o = summ["outcomes"][t]
-            f.write(f"{NAMES[t]} & " + " & ".join(str(o[c]) for c in cols) + f" & {pct(o['silent'], o['total'])} \\\\\n")
+            f.write(f"{NAMES[t]} & " + " & ".join(str(o[c] + (o["silent_rows"] if c == "silent_value" else 0)) for c in cols) + f" & {pct(o['silent'], o['total'])} & {len(feats[t])} \\\\\n")
         f.write("\\bottomrule\\end{tabular}\n")
 
     # Table: query set by family
@@ -191,22 +246,23 @@ def main(run_dir, vdir, out):
              ("duckdb", "temporal", "to_char_dy"), ("datafusion", "arithmetic", "caret"),
              ("datafusion", "literal", "array_index_neg"), ("duckdb", "error", "int_div_zero")]
     with open(os.path.join(out, "tab_examples.tex"), "w", encoding="utf-8") as f:
-        f.write("\\begin{tabular}{@{}p{1.6cm}p{4.2cm}p{4.4cm}p{1.6cm}p{1.6cm}@{}}\\toprule\n")
-        f.write("Target & PostgreSQL & Translated & PostgreSQL result & Target result\\\\\\midrule\n")
+        f.write("\\begin{tabular}{@{}p{1.3cm}p{3.8cm}p{4cm}rp{1.7cm}p{1.7cm}@{}}\\toprule\n")
+        f.write("Target & PostgreSQL & Target SQL & Row ID & PostgreSQL result & Target result\\\\\\midrule\n")
         for t, fam, feat in picks:
             r = next(x for x in rows if x["target"] == t and x["family"] == fam and x["feature"] == feat
                      and x["outcome"] in SILENT)
             d = r.get("detail") or {}
             fi = d.get("first", {}) if isinstance(d, dict) else {}
+            row_id = r["ref_rows"][fi["row"]][0] if "row" in fi and r["sql_pg"].startswith("SELECT id, ") else "--"
             ref = "error" if r["ref_error"] else fi.get("ref", "")
             got = fi.get("got", "") if not r["ref_error"] else (repr(r["got_rows"][0][0]) if r["got_rows"] else "")
             short = lambda s: s.replace("SELECT id, ", "").replace(" AS v FROM t ORDER BY id NULLS LAST", "") \
                 .replace(" AS v FROM t ORDER BY id", "").replace("SELECT ", "").replace(" AS v", "")
             val = lambda s: esc(pyval(s))
             f.write(f"{NAMES[t].replace(' (untranslated)', '')} & \\texttt{{{esc(short(r['sql_pg']))}}} & "
-                    f"\\texttt{{{esc(short(r['sql_target']))}}} & {val(ref)} & {val(got)} \\\\\n")
+                    f"\\texttt{{{esc(short(r['sql_target']))}}} & {row_id} & {val(ref)} & {val(got)} \\\\\n")
         f.write("\\bottomrule\\end{tabular}\n")
-    print(f"{len(m)} macros, 5 tables -> {out}")
+    print(f"{len(m)} macros, 7 tables -> {out}")
 
 
 if __name__ == "__main__":

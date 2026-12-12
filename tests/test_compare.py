@@ -37,6 +37,8 @@ CASES = [
     ("extra row", [[1]], None, [[1], [2]], None, "silent_rows", "silent_rows"),
     ("extra column", [[1]], None, [[1, 2]], None, "silent_rows", "silent_rows"),
     ("rows in other order", [[1], [2]], None, [[2], [1]], None, "silent_value", "silent_value"),
+    ("ISO date vs ISO midnight, both text", [["2024-01-31"]], None,
+     [["2024-01-31 00:00:00"]], None, "silent_value", "silent_value"),
     # precision loss: hidden by the lenient tolerance, caught by the strict mode
     ("2**53+1 vs rounded double", [[BIG]], None, [[float(BIG)]], None, "type_only", "silent_value"),
     ("decimal 2**53+1 vs rounded double", [[Decimal(BIG)]], None, [[float(BIG)]], None,

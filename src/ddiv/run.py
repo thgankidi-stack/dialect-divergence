@@ -34,7 +34,7 @@ def _jsonable(rows, limit=12):
 
 
 DEFAULT_TARGETS = ["pg_roundtrip", "pg_roundtrip+schema", "duckdb", "duckdb+schema", "sqlite",
-                   "sqlite+schema", "datafusion"]
+                   "sqlite+schema", "datafusion", "duckdb+raw", "sqlite+raw"]
 
 
 def main(qpath, out_dir, targets):

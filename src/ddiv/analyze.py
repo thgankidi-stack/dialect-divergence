@@ -42,7 +42,7 @@ def main(run_dir):
 
     print("\nDo sqlglot warnings flag silent divergences? (translated targets only)")
     for t in targets:
-        if t.startswith("datafusion"):  # receives the PostgreSQL text unchanged; nothing to warn about
+        if t == "datafusion" or t.endswith("+raw"):  # receives the PostgreSQL text unchanged; nothing to warn about
             continue
         sub = [r for r in rows if r["target"] == t and r.get("sql_target") is not None]
         silent = [r for r in sub if r["outcome"] in SILENT]
@@ -52,16 +52,18 @@ def main(run_dir):
                               "silent_warned": tp}
         print(f"  {t:20} translated={len(sub):4} warned={len(warned):4} silent={len(silent):4} silent&warned={tp:3}")
 
+    # The curated cause labels apply to the study configurations, not the raw baselines.
+    cause_targets = [t for t in targets if not t.endswith("+raw")]
     print("\nSilent divergences per root cause (queries)")
-    print("cause".ljust(20) + "".join(t[:13].rjust(14) for t in targets))
+    print("cause".ljust(20) + "".join(t[:13].rjust(14) for t in cause_targets))
     out["silent_by_cause"] = {}
     for c in L.CAUSES + ["unlabelled"]:
         cnt = {t: sum(1 for r in rows if r["target"] == t and r["outcome"] in SILENT
-                      and L.cause(r["family"], r["feature"], t, r["outcome"]) == c) for t in targets}
+                      and L.cause(r["family"], r["feature"], t, r["outcome"]) == c) for t in cause_targets}
         if c == "unlabelled" and not any(cnt.values()):
             continue
         out["silent_by_cause"][c] = cnt
-        print(c.ljust(20) + "".join(str(cnt[t]).rjust(14) for t in targets))
+        print(c.ljust(20) + "".join(str(cnt[t]).rjust(14) for t in cause_targets))
 
     feats = defaultdict(lambda: Counter())
     for r in rows:
