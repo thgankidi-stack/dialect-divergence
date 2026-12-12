@@ -1,11 +1,11 @@
-\begin{tabular}{@{}lrrrrrrr@{}}\toprule
-Target & Agree & Type & Silent & Masked & Target & Both & Silent \\
- & & only & value & error & error & error & \% \\\midrule
-PostgreSQL round trip & 556 & 0 & 0 & 0 & 0 & 20 & 0.0 \\
-PostgreSQL round trip + schema & 556 & 0 & 0 & 0 & 0 & 20 & 0.0 \\
-DuckDB & 451 & 76 & 27 & 10 & 2 & 10 & 6.4 \\
-DuckDB + schema & 467 & 70 & 17 & 7 & 2 & 13 & 4.2 \\
-SQLite & 285 & 107 & 44 & 17 & 120 & 3 & 10.6 \\
-SQLite + schema & 285 & 112 & 44 & 17 & 115 & 3 & 10.6 \\
-DataFusion (untranslated) & 438 & 67 & 21 & 7 & 30 & 13 & 4.9 \\
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+Target & Agree & Type & Silent & Masked & Target & Both & Silent & Silent \\
+ & & only & value & error & error & error & \% & templates \\\midrule
+PostgreSQL round trip & 556 & 0 & 0 & 0 & 0 & 20 & 0.0 & 0 \\
+PostgreSQL round trip + schema & 556 & 0 & 0 & 0 & 0 & 20 & 0.0 & 0 \\
+DuckDB & 451 & 76 & 27 & 10 & 2 & 10 & 6.4 & 26 \\
+DuckDB + schema & 467 & 70 & 17 & 7 & 2 & 13 & 4.2 & 19 \\
+SQLite & 285 & 107 & 44 & 17 & 120 & 3 & 10.6 & 46 \\
+SQLite + schema & 285 & 112 & 44 & 17 & 115 & 3 & 10.6 & 46 \\
+DataFusion (untranslated) & 438 & 67 & 21 & 7 & 30 & 13 & 4.9 & 27 \\
 \bottomrule\end{tabular}

@@ -1,0 +1,14 @@
+\begin{tabular}{@{}llrrrrr@{}}\toprule
+Engine & Before & Equivalent & Value mismatch & Masked error & Loud failure & Both error \\ \midrule
+DuckDB & Equivalent & 515 & 0 & 0 & 0 & 0 \\
+ & Value mismatch & 6 & 26 & 0 & 0 & 0 \\
+ & Masked error & 0 & 0 & 10 & 0 & 0 \\
+ & Loud failure & 6 & 1 & 0 & 2 & 0 \\
+ & Both error & 0 & 0 & 0 & 0 & 10 \\
+\midrule
+SQLite & Equivalent & 261 & 0 & 0 & 0 & 0 \\
+ & Value mismatch & 93 & 33 & 0 & 0 & 0 \\
+ & Masked error & 0 & 0 & 17 & 0 & 0 \\
+ & Loud failure & 38 & 11 & 0 & 120 & 0 \\
+ & Both error & 0 & 0 & 0 & 0 & 3 \\
+\bottomrule\end{tabular}

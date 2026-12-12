@@ -56,7 +56,7 @@ installed from `requirements.txt` at the pinned versions.
    cd src
    python -m ddiv.tables ../artifacts/runs/day1 ../artifacts/runs/versions ../paper/generated
    python -m ddiv.figures ../artifacts/runs/day1 ../artifacts/runs/versions ../paper/figures
-   bash ../pvldb/build.sh    # needs a LaTeX engine; set TECTONIC to its path
+   bash ../pvldb/build.sh    # set TECTONIC to the Tectonic executable if it is not on PATH
    ```
 6. Comparator controls: `python tests/test_compare.py` (from the repository root, with `src` on
    `PYTHONPATH`) should print `35 of 35 controls as expected`.
@@ -71,5 +71,7 @@ hash of every file.
 
 Code: MIT (see `LICENSE`). Data on Zenodo: CC BY 4.0.
 
-Previous data snapshot (version 1.1, before the unchanged-SQL baselines): https://doi.org/10.5281/zenodo.25112232 (version 1.0: https://doi.org/10.5281/zenodo.25066348)
-Previous code snapshot (version 1.1): https://doi.org/10.5281/zenodo.25112202 (version 1.0: https://doi.org/10.5281/zenodo.25066632)
+Historical data snapshot (v1.0.0): https://doi.org/10.5281/zenodo.25066348
+Historical code snapshot (v1.0.0): https://doi.org/10.5281/zenodo.25066632
+The historical snapshots predate the unchanged-SQL baselines. Use the instructions above to
+regenerate the revised experiment and package it with `bash scripts/package_zenodo.sh 1.2`.
