@@ -10,3 +10,6 @@ for v in 20.0.0 23.0.0 25.0.0 26.0.0 27.0.0 28.0.0 29.0.0 30.0.0; do
   PYTHONPATH="../tools/sqlglot/$v" $PY -m ddiv.run "$Q" "$OUT/$v" pg_roundtrip duckdb duckdb+schema sqlite sqlite+schema > /dev/null
   echo "$v done"
 done
+# the installed release (30.39.0, from requirements.txt)
+$PY -m ddiv.run "$Q" "$OUT/30.39.0" pg_roundtrip duckdb duckdb+schema sqlite sqlite+schema > /dev/null
+$PY -m ddiv.versions "$OUT"

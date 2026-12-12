@@ -18,16 +18,53 @@ without any error (a silent divergence), or fails loudly.
 Raw results and logs are not kept in git; they are archived separately (see the paper's data
 availability statement).
 
-## Run
-```
-pip install -r requirements.txt
-# PostgreSQL 18 with the builtin C.UTF-8 locale, reachable at DDIV_PG_DSN
-cd src
-python -m ddiv.generator ../artifacts/queries.jsonl
-python -m ddiv.run ../artifacts/queries.jsonl ../artifacts/run
-python -m ddiv.recheck ../artifacts/run/results.jsonl ../artifacts/run/strict_recheck.json
-python -m ddiv.errclass ../artifacts/run/results.jsonl ../artifacts/run/error_classes.json
-```
+## Reproducing the experiments
+
+Requirements: Python 3.12 or later, and PostgreSQL 18 with the built-in `C.UTF-8` locale provider
+(the reference engine). DuckDB, DataFusion, SQLite (through Python's `sqlite3`) and sqlglot are
+installed from `requirements.txt` at the pinned versions.
+
+1. Install the Python packages:
+   ```
+   python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # bin/ instead of Scripts/ on Linux and macOS
+   ```
+2. Start a PostgreSQL 18 cluster with the built-in locale and point the harness at it:
+   ```
+   initdb -D pgdata -U postgres --locale-provider=builtin --builtin-locale=C.UTF-8 -E UTF8
+   pg_ctl -D pgdata -o "-p 55432" start
+   export DDIV_PG_DSN="host=localhost port=55432 user=postgres dbname=postgres"   # the default
+   ```
+3. Main run (about 10 seconds): generate the 576 queries, run all seven targets, then summarise.
+   ```
+   cd src
+   python -m ddiv.generator ../artifacts/runs/day1/queries.jsonl
+   python -m ddiv.run ../artifacts/runs/day1/queries.jsonl ../artifacts/runs/day1
+   python -m ddiv.analyze ../artifacts/runs/day1
+   python -m ddiv.recheck ../artifacts/runs/day1/results.jsonl ../artifacts/runs/day1/strict_recheck.json
+   python -m ddiv.errclass ../artifacts/runs/day1/results.jsonl ../artifacts/runs/day1/error_classes.json
+   ```
+4. Release study: install each older sqlglot release into its own folder, then run the script, which
+   also runs the installed release and writes `versions_summary.json`.
+   ```
+   for v in 20.0.0 23.0.0 25.0.0 26.0.0 27.0.0 28.0.0 29.0.0 30.0.0; do
+     pip install --no-deps --target tools/sqlglot/$v sqlglot==$v; done
+   bash scripts/run_versions.sh
+   ```
+5. Tables and figures of the paper:
+   ```
+   cd src
+   python -m ddiv.tables ../artifacts/runs/day1 ../artifacts/runs/versions ../paper/generated
+   python -m ddiv.figures ../artifacts/runs/day1 ../artifacts/runs/versions ../paper/figures
+   bash ../pvldb/build.sh    # needs a LaTeX engine; set TECTONIC to its path
+   ```
+6. Comparator controls: `python tests/test_compare.py` (from the repository root, with `src` on
+   `PYTHONPATH`) should print `34 of 34 controls as expected`.
+
+Without PostgreSQL, steps 5 and 6 and the re-check scripts run on the archived results: download
+the data record from Zenodo and use its `main_run/` and `release_study/` folders in place of
+`artifacts/runs/day1` and `artifacts/runs/versions`. The archived `summary.json` and
+`versions_summary.json` should match the ones you produce; the archived `MANIFEST.sha256` lists the
+hash of every file.
 
 ## Licence
 
