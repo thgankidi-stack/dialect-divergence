@@ -26,18 +26,18 @@ EXAMPLES = 3
 
 
 def items():
-    """[(item_id, label, records)], in a fixed shuffled order. Plain-mode records come first."""
+    """[(item_id, label, records)], in a fixed shuffled order. Plain translations and DataFusion only."""
     groups = collections.defaultdict(list)
     with open(RESULTS, encoding="utf-8") as f:
         for line in f:
             r = json.loads(line)
             base = r["target"].split("+")[0]
-            if base in NAMES and r["outcome"] in ("silent_value", "silent_rows"):
+            if r["target"] in NAMES and r["outcome"] in ("silent_value", "silent_rows"):
                 if r["family"] != "error":
                     groups[(r["feature"], base)].append(r)
     out = []
     for (feature, base), recs in sorted(groups.items()):
-        recs.sort(key=lambda r: ("+" in r["target"], r["qid"]))
+        recs.sort(key=lambda r: r["qid"])
         r = recs[0]
         out.append((L.cause(r["family"], feature, base, r["outcome"]), recs))
     bad = [(lab, recs[0]["feature"]) for lab, recs in out if lab not in CHOICES]

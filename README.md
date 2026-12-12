@@ -67,6 +67,28 @@ the data record corresponding to this revision and use its `main_run/` and `rele
 `versions_summary.json` should match the ones you produce; the archived `MANIFEST.sha256` lists the
 hash of every file.
 
+## Independent TPC-H workload check
+
+The supplement checks all 22 query texts supplied by the DuckDB 2.0.1 TPC-H extension.
+The script generates the eight tables at scale factor 0.01, loads the same rows into
+temporary PostgreSQL tables and an in-memory SQLite database, and compares full result
+row multisets. It records unchanged and plain-translation outcomes separately.
+
+Install the official TPC-H extension once into a writable extension directory, using the
+same DuckDB Python version as the run:
+
+    python -c "import duckdb; c=duckdb.connect(config={'extension_directory':'/absolute/path/to/extensions'}); c.execute('INSTALL tpch')"
+
+With the PostgreSQL reference running, run from `src/`:
+
+    python -m ddiv.tpch_check ../pvldb/supplement/tpch-results.json /absolute/path/to/extensions
+
+The checked-in supplement records the observed SQL, result classifications and first
+differences. The Zenodo v1.2.0 data package is the archive for the main edge-case and
+release experiments. To rescore the second rater, run
+`python scripts/rating_sheet.py score rating/rater2.csv` from the repository root after
+placing the main run files under `artifacts/runs/day1`.
+
 ## Licence
 
 Code: MIT (see `LICENSE`). Data on Zenodo: CC BY 4.0.
