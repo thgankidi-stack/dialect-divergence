@@ -12,12 +12,23 @@ targets are DuckDB 2.0.1 and SQLite 3.50.4 (translated) and Apache DataFusion 55
   - `environment.json` — engine and translator versions, platform, code commit, timing
   - `summary.json` — outcome counts per target, silent divergences per family and per root cause,
     warning analysis
+  - `strict_recheck.json` — every stored pair re-compared in the default (lenient) mode and in strict
+    numeric mode (exact values must equal doubles exactly); counts per target and the pairs that change
+  - `error_classes.json` — pairs where both sides raise an error, split by whether the two errors
+    fall in the same class (division by zero, out of range, invalid input, ...)
 - `release_study/<version>/` — the same queries under nine sqlglot releases (20.0.0 to 30.39.0);
   `versions_summary.json` has silent and loud counts per release and target
 - `figures/` — Fig1 (causes), Fig2 (releases)
 - `paper_tables/` — LaTeX tables and number macros generated from the files above
 - `code_snapshot.zip` — the harness at the commit that produced the tables
 - `MANIFEST.sha256` — SHA-256 of every file
+
+## Changes in v1.1
+
+v1.0 had the main run, the release study, figures and tables. v1.1 adds `strict_recheck.json` and
+`error_classes.json` to `main_run/`, and the code snapshot adds the strict comparison mode
+(`ddiv.compare`), the re-check and error-class scripts (`ddiv.recheck`, `ddiv.errclass`) and 34
+comparator controls (`tests/test_compare.py`). The raw results and every count in v1.0 are unchanged.
 
 ## Outcome classes
 
