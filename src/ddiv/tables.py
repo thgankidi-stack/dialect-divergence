@@ -92,6 +92,8 @@ def main(run_dir, vdir, out):
         if r["outcome"] in SILENT:
             feats[r["target"]].add((r["family"], r["feature"]))
     m["DistinctFeaturesAll"] = len(set().union(*[feats[t] for t in targets if not t.startswith("pg")]))
+    for t in targets:
+        m[f"SilentTpl{MACRO[t]}"] = len(feats[t])  # templates behind the silent queries of each target
     m["NFeatures"] = len({(q["family"], q["feature"]) for q in queries})
     # silent in every translated/untranslated engine (plain modes)
     plain = ["duckdb", "sqlite", "datafusion"]
