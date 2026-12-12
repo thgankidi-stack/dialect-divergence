@@ -33,5 +33,5 @@ python -m ddiv.errclass ../artifacts/run/results.jsonl ../artifacts/run/error_cl
 
 Code: MIT (see `LICENSE`). Data on Zenodo: CC BY 4.0.
 
-Data: https://doi.org/10.5281/zenodo.25066348
-Code (v1.0): https://doi.org/10.5281/zenodo.25066632
+Data (version 1.1): https://doi.org/10.5281/zenodo.25112232 (version 1.0: https://doi.org/10.5281/zenodo.25066348)
+Code (version 1.1): https://doi.org/10.5281/zenodo.25112202 (version 1.0: https://doi.org/10.5281/zenodo.25066632)
