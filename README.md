@@ -71,7 +71,9 @@ hash of every file.
 
 Code: MIT (see `LICENSE`). Data on Zenodo: CC BY 4.0.
 
-Historical data snapshot (v1.0.0): https://doi.org/10.5281/zenodo.25066348
-Historical code snapshot (v1.0.0): https://doi.org/10.5281/zenodo.25066632
-The historical snapshots predate the unchanged-SQL baselines. Use the instructions above to
-regenerate the revised experiment and package it with `bash scripts/package_zenodo.sh 1.2`.
+Data (v1.2.0): https://doi.org/10.5281/zenodo.25132951
+Software (v1.2.0): https://doi.org/10.5281/zenodo.25133034
+
+The v1.0.0 snapshots predate the unchanged-SQL baselines:
+[data](https://doi.org/10.5281/zenodo.25066348) and
+[software](https://doi.org/10.5281/zenodo.25066632).
